@@ -83,7 +83,7 @@ version = "{}"
 edition = "2024"
 rust-version = "1.90"
 [build-dependencies]
-built = {{ version = "=0.8.1", default-features = false, features = ["gix"] }}
+built = {{ version = "=0.9.0", default-features = false, features = ["gix"] }}
 serde_json = "1"
 "#,
                 env!("CARGO_PKG_VERSION")

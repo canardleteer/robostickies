@@ -58,25 +58,18 @@ pub(crate) fn source(manifest: &Path) -> (Source, Vec<std::path::PathBuf>) {
         repo.path().into(),
         repo.common_dir().into(),
     ];
-    // gix 0.83 can panic below the SHA-1 index header/checksum minimum.
-    // Source identification remains optional when that index is truncated.
-    let truncated_index = fs::metadata(repo.index_path()).is_ok_and(|file| file.len() < 32);
-    if !truncated_index && let Ok(index) = repo.index() {
+    if let Ok(index) = repo.index() {
         watches.extend(
             index
                 .entries()
                 .iter()
-                .map(|entry| manifest.join(gix::path::from_bstr(entry.path(&index)))),
+                .filter_map(|entry| gix::path::from_bstr(entry.path(&index)).ok())
+                .map(|path| manifest.join(path)),
         );
     }
-    let source = Source {
-        commit: repo.head_id().ok().map(|id| id.to_string()),
-        dirty: if truncated_index {
-            None
-        } else {
-            repo.is_dirty().ok()
-        },
-    };
+    let commit = repo.head_id().ok().map(|id| id.to_string());
+    let dirty = commit.as_ref().and_then(|_| repo.is_dirty().ok());
+    let source = Source { commit, dirty };
     watches.sort();
     watches.dedup();
     (source, watches)

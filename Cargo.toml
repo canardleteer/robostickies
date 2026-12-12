@@ -39,7 +39,7 @@ include = [
 ]
 
 [build-dependencies]
-built = { version = "=0.8.1", default-features = false, features = ["gix"] }
+built = { version = "=0.9.0", default-features = false, features = ["gix"] }
 serde_json.workspace = true
 
 [dependencies]
