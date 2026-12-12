@@ -1,17 +1,28 @@
 # Changelog
 
-## Unreleased — 0.3.0-rc.1 development baseline
+## [0.3.0](https://github.com/canardleteer/robostickies/compare/v0.2.0...v0.3.0) - 2026-12-12
 
-## [0.3.0-rc.3](https://github.com/canardleteer/robostickies/compare/v0.3.0-rc.2...v0.3.0-rc.3) - 2026-12-12
+### Added
 
-### Other
+- Create task notes, define prerequisites and deferrals, and query ready work
+  through the CLI, MCP, or Rust library. Saved sheets render tasks in a chosen order.
+- Create tags by name with an optional description.
 
-- *(deps)* refresh the workspace lockfile
-- *(deps)* upgrade rmcp to 3.13
-- *(deps)* upgrade redb to 5.0.1
-- *(deps)* update YAML parsers and preserve legacy tag handling
-- *(deps)* upgrade built and gix
-- update cargo-machete to 0.10.1
+### Changed
+
+- The CLI uses `--description` in place of `--topic`. MCP tag requests and
+  responses use `description`, and Rust tag structs use `Option<String>` for
+  descriptions. Rust note request structs gain optional task and sheet fields.
+- YAML edits preserve comments, nested metadata, and existing line endings.
+- Update Rust dependencies, including redb and the MCP SDK, and refresh CI and
+  release tooling. Rust 1.90 is supported.
+
+### Upgrading
+
+- Run `robostickies upgrade --dry-run` to preview changes, then
+  `robostickies upgrade` to apply them. The ordered migrations repair historical
+  tag-list indentation, rename legacy tag fields, and enable task and sheet
+  writes at `v1alpha5`.
 
 ## [0.3.0-rc.2](https://github.com/canardleteer/robostickies/compare/v0.3.0-rc.1...v0.3.0-rc.2) - 2026-11-16
 

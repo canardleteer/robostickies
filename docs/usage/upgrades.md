@@ -43,8 +43,8 @@ Store migration and executable installation are separate operations. Running MCP
 processes retain their compiled build. Verify installed changes with a newly
 started server; restart an older server before using it for changed behavior.
 
-All representations registered in this development baseline are safely usable. A future
-upgrade-only representation must declare its safety boundary and migration.
+A future upgrade-only representation must declare its safety boundary and
+migration.
 Unsupported newer formats require compatible newer tooling: they are never
 reinterpreted as legacy or downgraded.
 
@@ -210,7 +210,6 @@ unchanged.
 
 Version declarations stay centralized in `src/version.rs`. Every stored-data
 boundary change requires preservation, privacy, failure-recovery, preview, and
-idempotence tests across supported source versions. The current development
-baseline is `0.3.0-rc.1`; declaring it does not publish a release.
+idempotence tests across supported source versions.
 
 [All usage guides](README.md).
