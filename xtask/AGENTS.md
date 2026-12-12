@@ -60,7 +60,7 @@ rustup component add rustfmt
 rustup component add clippy
 rustup component add llvm-tools-preview
 cargo install --locked cargo-llvm-cov
-cargo install --locked cargo-machete --version 0.9.2
+cargo install --locked cargo-machete --version 0.10.1
 cargo install --locked cargo-tarpaulin
 cargo install --locked samply
 ```

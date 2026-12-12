@@ -210,7 +210,7 @@ async fn machete_is_selected_without_cargo_flags_and_propagates_tool_failures() 
         assert!(!output.status.success());
         assert!(
             String::from_utf8_lossy(&output.stderr)
-                .contains("cargo install --locked cargo-machete --version 0.9.2")
+                .contains("cargo install --locked cargo-machete --version 0.10.1")
         );
         successful(&f.run(&["check", "--only=check"]).await);
         fs::create_dir(f.program("cargo-machete")).unwrap();

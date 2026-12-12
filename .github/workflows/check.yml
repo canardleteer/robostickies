@@ -44,7 +44,7 @@ jobs:
           cache-bin: true
           save-if: ${{ github.repository == 'canardleteer/robostickies' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       - name: Install dependency checker
-        run: cargo install --locked cargo-machete --version 0.9.2
+        run: cargo install --locked cargo-machete --version 0.10.1
       - name: Check workspace
         run: cargo xtask check
       - name: Verify package and version flags
