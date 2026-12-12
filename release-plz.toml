@@ -1,5 +1,5 @@
-# Review the matching upstream documentation before upgrading release-plz 0.4.2.
-# https://github.com/release-plz/release-plz/tree/release-plz-v0.4.2/website/docs
+# Review the matching upstream documentation before upgrading release-plz 0.5.0.
+# https://github.com/release-plz/release-plz/tree/release-plz-v0.5.0/website/docs
 [workspace]
 release = false
 release_always = false

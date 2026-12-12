@@ -25,7 +25,7 @@ Package releases do not automatically require migrations. Advisory metadata that
 older writers preserve needs no new data version.
 
 Release automation is enabled with
-[release-plz](https://github.com/release-plz/release-plz/tree/release-plz-v0.4.2/website/docs)
+[release-plz](https://github.com/release-plz/release-plz/tree/release-plz-v0.5.0/website/docs)
 and [crates.io Trusted Publishing](https://crates.io/docs/trusted-publishing).
 Publication runs on Linux. Consult the matching upstream documentation before
 upgrading the pinned release-plz executable.
