@@ -140,7 +140,12 @@ fn split(text: &str) -> Result<(&str, &str)> {
 
 pub(crate) fn parse_note(text: &str, path: &str, physical: Visibility) -> Result<Note> {
     let (yaml, body) = split(text)?;
-    let header: NoteHeader = noyalib::from_str(yaml).map_err(yaml_error)?;
+    let header: NoteHeader = noyalib::from_str(yaml)
+        .or_else(|error| {
+            let repaired = indent_legacy_flow_tags(yaml, &error).ok_or(error)?;
+            noyalib::from_str(&repaired)
+        })
+        .map_err(yaml_error)?;
     note_id(&header.id)?;
     if Path::new(path).file_stem().and_then(|p| p.to_str()) != Some(&header.id) {
         return Err(invalid("The note filename must match its frontmatter ID"));
@@ -176,6 +181,10 @@ pub(crate) fn parse_note_for_version(
     physical: Visibility,
     version: crate::version::DataVersion,
 ) -> Result<Note> {
+    if version.requires_valid_tag_indentation() {
+        let (yaml, _) = split(text)?;
+        parse_editable_note_yaml(yaml)?;
+    }
     let note = parse_note(text, path, physical)?;
     if version.tasks() {
         if note
@@ -188,11 +197,6 @@ pub(crate) fn parse_note_for_version(
             ));
         }
         crate::graph::validate_metadata(&note).map_err(|error| invalid(error.message))?;
-    }
-    if version.requires_valid_tag_indentation() {
-        let (yaml, _) = split(text)?;
-        let document = noyalib::cst::parse_document(yaml).map_err(yaml_error)?;
-        require_valid_tag_indentation(&document)?;
     }
     Ok(note)
 }
@@ -370,9 +374,8 @@ pub(crate) fn migrate_tag_v1alpha4(original: &str, name: &str) -> Result<String>
     Ok(migrated)
 }
 
-// Use the CST's classifications rather than scanning YAML ourselves. Block scalar
-// headers and their comments share one token in noyalib 0.0.58; load_comments
-// omits those header comments.
+// Use the CST's classifications. Block scalar headers and their comments share
+// one token, and load_comments omits those header comments.
 fn yaml_tokens(document: &noyalib::cst::Document) -> Vec<(noyalib::cst::SyntaxKind, usize, &str)> {
     fn collect<'a>(
         node: &noyalib::cst::GreenNode,
@@ -432,39 +435,60 @@ fn yaml_alias(document: &noyalib::cst::Document, path: &str) -> bool {
         .is_some_and(|(kind, _, _)| kind == SyntaxKind::AliasMark)
 }
 
-fn unindented_flow_sequence(document: &noyalib::cst::Document, path: &str) -> Option<usize> {
-    let (start, _) = document.span_at(path)?;
-    (document.source().as_bytes().get(start) == Some(&b'[')
-        && document.source()[..start].rsplit('\n').next() == Some(""))
-    .then_some(start)
+// The historical writer put a flow sequence at column one after the `tags` key.
+// Use the strict parser's location and verify that indentation repairs that exact value.
+fn indent_legacy_flow_tags(yaml: &str, error: &noyalib::Error) -> Option<String> {
+    let noyalib::Error::ParseWithLocation { location, .. } = error else {
+        return None;
+    };
+    let start = location.index();
+    if location.column() != 1 || yaml.as_bytes().get(start) != Some(&b'[') {
+        return None;
+    }
+    let mut repaired = yaml.to_owned();
+    repaired.insert_str(start, "  ");
+    let document = noyalib::cst::parse_document(&repaired).ok()?;
+    let (value_start, _) = document.span_at("tags")?;
+    (value_start == start + 2 && !yaml_alias(&document, "tags")).then_some(repaired)
 }
 
-fn require_valid_tag_indentation(document: &noyalib::cst::Document) -> Result<()> {
-    if unindented_flow_sequence(document, "tags").is_some() {
-        return Err(invalid(
-            "Unindented flow tags require an explicit legacy-store upgrade or a source correction before editing",
-        ));
-    }
-    Ok(())
+fn parse_editable_note_yaml(yaml: &str) -> Result<noyalib::cst::Document> {
+    noyalib::cst::parse_document(yaml).map_err(|error| {
+        if indent_legacy_flow_tags(yaml, &error).is_some() {
+            invalid(
+                "Unindented flow tags require an explicit legacy-store upgrade or a source correction before editing",
+            )
+        } else {
+            yaml_error(error)
+        }
+    })
 }
 
 /// Prepare the v1alpha3 source transformation; ordinary edits never call this.
 /// Only missing indentation changes. Delimiters, body, and all YAML values survive.
 pub(crate) fn migrate_note_v1alpha3(original: &str) -> Result<String> {
     let (yaml, _) = split(original)?;
-    let mut document = noyalib::cst::parse_document(yaml).map_err(yaml_error)?;
-    let Some(start) = unindented_flow_sequence(&document, "tags") else {
+    let Err(error) = noyalib::cst::parse_document(yaml) else {
         return Ok(original.to_owned());
     };
-    let expected = (*document.as_value()).clone();
-    document
-        .replace_span(start, start, &" ".repeat(document.indent_unit()))
-        .map_err(yaml_error)?;
-    if *document.as_value() != expected {
-        return Err(invalid("YAML migration changed frontmatter values"));
-    }
-    require_valid_tag_indentation(&document)?;
-    replace_frontmatter(original, yaml, document.source())
+    let repaired = indent_legacy_flow_tags(yaml, &error).ok_or_else(|| yaml_error(error))?;
+    replace_frontmatter(original, yaml, &repaired)
+}
+
+fn indentless_sequence(document: &noyalib::cst::Document, path: &str) -> bool {
+    let (Some((key, _)), Some((value, _))) = (document.key_span(path), document.span_at(path))
+    else {
+        return false;
+    };
+    let line_prefix = |offset| {
+        document.source()[..offset]
+            .rsplit('\n')
+            .next()
+            .unwrap_or("")
+    };
+    document.source().as_bytes().get(value) == Some(&b'-')
+        && line_prefix(value).bytes().all(|byte| byte == b' ')
+        && line_prefix(value) == line_prefix(key)
 }
 
 pub(crate) fn patch_note(original: &str, note: &Note, patch: &UpdateNote) -> Result<String> {
@@ -475,8 +499,7 @@ pub(crate) fn patch_note(original: &str, note: &Note, patch: &UpdateNote) -> Res
     } else {
         "\n"
     };
-    let mut document = noyalib::cst::parse_document(yaml).map_err(yaml_error)?;
-    require_valid_tag_indentation(&document)?;
+    let mut document = parse_editable_note_yaml(yaml)?;
     let comments = yaml_comments(&document);
     let mut set = |key: &str, value: YamlValue| -> Result<()> {
         if value.as_sequence().is_some()
@@ -491,17 +514,17 @@ pub(crate) fn patch_note(original: &str, note: &Note, patch: &UpdateNote) -> Res
             document
                 .set(key, fragment.trim_end_matches('\n'))
                 .map_err(yaml_error)?;
+        } else if value
+            .as_sequence()
+            .is_some_and(|sequence| sequence.is_empty())
+            && indentless_sequence(&document, key)
+        {
+            // An empty block sequence is rendered as `[]`. Indent it before
+            // the CST reparses the replacement.
+            let fragment = format!("{}[]", " ".repeat(document.indent_unit()));
+            document.set(key, &fragment).map_err(yaml_error)?;
         } else {
             document.set_path(key, &value).map_err(yaml_error)?;
-        }
-        // The pinned writer can leave a new empty flow sequence at column zero
-        // when replacing an indentless block sequence. Fix only the new output.
-        if value.as_sequence().is_some()
-            && let Some(start) = unindented_flow_sequence(&document, key)
-        {
-            document
-                .replace_span(start, start, &" ".repeat(document.indent_unit()))
-                .map_err(yaml_error)?;
         }
         Ok(())
     };
@@ -1049,8 +1072,13 @@ mod tests {
         for newline in ["\n", "\r\n"] {
             for tags in ["[\"papercut\",\"resolved\"]", "[]"] {
                 let original = source()
-                    .replace("---\nBody", &format!("tags:\n{tags}\nstatus: active\nextra: {{nested: [1, 2]}} # retain\n---\nBody"))
+                    .replace("---\nBody", &format!("tags: # behalten ü\n{tags}\nstatus: active\nextra: {{nested: [1, 2]}} # retain\n---\nBody"))
                     .replace('\n', newline);
+                let unrelated = original.replacen("tags:", "other:", 1);
+                assert!(
+                    parse_note(&unrelated, &format!("notes/{ID}.md"), Visibility::Public).is_err()
+                );
+                assert!(migrate_note_v1alpha3(&unrelated).is_err());
                 let note =
                     parse_note(&original, &format!("notes/{ID}.md"), Visibility::Public).unwrap();
                 let patch = UpdateNote {
