@@ -46,7 +46,8 @@ Checks stop at the first failure and run in this order:
 | `test` | `cargo test --locked --workspace --all-features` (including doctests) |
 
 GitHub Actions runs `cargo xtask check` on pushes to `main`, pull requests, and
-manual runs using stable Rust with rustfmt, Clippy, and cargo-machete 0.9.2. The Linux job is blocking.
+manual runs using stable Rust with rustfmt, Clippy, and cargo-machete 0.10.1.
+The Linux job is blocking.
 macOS and Windows jobs are informative and may fail without blocking the
 workflow; the matrix continues after a failure. Supporting either additional
 platform requires explicit adoption. Check names remain
@@ -101,7 +102,7 @@ locations. Missing Rust components can be installed with:
 ```sh
 rustup component add rustfmt
 rustup component add clippy
-cargo install --locked cargo-machete --version 0.9.2
+cargo install --locked cargo-machete --version 0.10.1
 ```
 
 ## Review tools

@@ -51,7 +51,7 @@ pub(crate) fn run(root: &Path, args: &CheckArgs) -> Result<()> {
                 &CommandSpec::new("cargo-machete")
                     .arg("--version")
                     .env_remove("CARGO"),
-                "Install it with `cargo install --locked cargo-machete --version 0.9.2`.",
+                "Install it with `cargo install --locked cargo-machete --version 0.10.1`.",
             )?,
             _ => {}
         }
@@ -64,7 +64,7 @@ fn command_for(step: CheckStep, features: &FeatureArgs) -> CommandSpec {
     let subcommand = match step {
         CheckStep::Fmt => return CommandSpec::cargo().args(["fmt", "--all", "--", "--check"]),
         CheckStep::Machete => {
-            // 0.9.2 uses CARGO_PKG_NAME to distinguish direct and Cargo invocation.
+            // cargo-machete uses CARGO_PKG_NAME to distinguish direct and Cargo invocation.
             // cargo run supplies xtask's value, which would misclassify this child.
             return CommandSpec::cargo()
                 .args(["machete", "--skip-target-dir"])
